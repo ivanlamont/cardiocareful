@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.kapt'
 }
 
 java {
@@ -62,6 +63,7 @@ dependencies {
 
     implementation libs.androidx.lifecycle.viewmodel.compose
     implementation libs.compose.material.icons.extended
+    implementation libs.compose.material
 
     // Health Services
     implementation libs.androidx.health.services

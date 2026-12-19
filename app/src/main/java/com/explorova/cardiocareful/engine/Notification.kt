@@ -1,8 +1,13 @@
 package com.explorova.cardiocareful.engine
 
-import android.util.Log
-import com.explorova.cardiocareful.TAG
 import java.time.LocalDateTime
+
+/** Coaching direction relative to the user's configured exercise target range. */
+enum class HeartRateGuidance {
+    IN_TARGET,
+    INCREASE_EFFORT,
+    REDUCE_EFFORT,
+}
 
 class Notification(
     name: String,
@@ -20,45 +25,41 @@ class Notification(
     private val repeatable = repeatable
     private var becameHot: LocalDateTime? = null
 
+    /**
+     * Classify a reading against the configured range. Bounds are inclusive: a reading exactly
+     * at either limit is still in target. Missing bounds leave that side unrestricted.
+     */
+    fun guidanceFor(currentHeartRate: Double): HeartRateGuidance = when {
+        minRate != null && currentHeartRate < minRate -> HeartRateGuidance.INCREASE_EFFORT
+        maxRate != null && currentHeartRate > maxRate -> HeartRateGuidance.REDUCE_EFFORT
+        else -> HeartRateGuidance.IN_TARGET
+    }
+
     fun checkConditions(currentHeartRate: Double): Boolean {
-        maxRate?.let {
-            if (currentHeartRate > it) {
-                return cold()
-            }
-        }
-        minRate?.let {
-            if (currentHeartRate < it) {
-                return cold()
-            }
+        if (guidanceFor(currentHeartRate) == HeartRateGuidance.IN_TARGET) {
+            return cold()
         }
 
-        var result = hot()
-        repeatIntervalSecs?.let {
-            val repeatNoSoonerThanSeconds = it
-            becameHot?.let {
-                val now = LocalDateTime.now()
-                val whenItsOK = it.plusSeconds(repeatNoSoonerThanSeconds.toLong())
-                val isTooSoon: Boolean = now.isBefore(whenItsOK)
-                if (isTooSoon) {
-                    Log.d(TAG, "TOO SOON: Must wait until $whenItsOK before re-firing notification")
-                    result = false
-                }
-            }
+        val now = LocalDateTime.now()
+        val lastAlertAt = becameHot
+        if (lastAlertAt == null) {
+            becameHot = now
+            return true
         }
 
-        return result
+        val cooldownSeconds = repeatIntervalSecs ?: return true
+        val nextAlertAt = lastAlertAt.plusSeconds(cooldownSeconds.toLong())
+        if (now.isBefore(nextAlertAt)) {
+            return false
+        }
+
+        becameHot = now
+        return true
     }
 
     private fun cold(): Boolean {
         becameHot = null
         return false
-    }
-
-    private fun hot(): Boolean {
-        if (becameHot == null) {
-            becameHot = LocalDateTime.now()
-        }
-        return true
     }
 
     /**

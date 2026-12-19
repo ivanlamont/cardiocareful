@@ -21,10 +21,10 @@ class NotificationTest {
             maxRate = null
         )
 
-        // Should trigger for any heart rate
-        assertTrue(notification.checkConditions(60.0))
-        assertTrue(notification.checkConditions(0.0))
-        assertTrue(notification.checkConditions(220.0))
+        // Missing bounds leave all values in target.
+        assertFalse(notification.checkConditions(60.0))
+        assertFalse(notification.checkConditions(0.0))
+        assertFalse(notification.checkConditions(220.0))
     }
 
     @Test
@@ -35,9 +35,9 @@ class NotificationTest {
             minRate = 100
         )
 
-        assertTrue(notification.checkConditions(100.0))
-        assertTrue(notification.checkConditions(150.0))
-        assertFalse(notification.checkConditions(99.0))
+        assertTrue(notification.checkConditions(99.0))
+        assertFalse(notification.checkConditions(100.0))
+        assertFalse(notification.checkConditions(150.0))
     }
 
     @Test
@@ -48,9 +48,9 @@ class NotificationTest {
             maxRate = 120
         )
 
-        assertTrue(notification.checkConditions(120.0))
-        assertTrue(notification.checkConditions(80.0))
-        assertFalse(notification.checkConditions(121.0))
+        assertFalse(notification.checkConditions(120.0))
+        assertFalse(notification.checkConditions(80.0))
+        assertTrue(notification.checkConditions(121.0))
     }
 
     @Test
@@ -62,11 +62,22 @@ class NotificationTest {
             maxRate = 150
         )
 
-        assertTrue(notification.checkConditions(100.0))
-        assertTrue(notification.checkConditions(125.0))
-        assertTrue(notification.checkConditions(150.0))
-        assertFalse(notification.checkConditions(99.0))
-        assertFalse(notification.checkConditions(151.0))
+        assertFalse(notification.checkConditions(100.0))
+        assertFalse(notification.checkConditions(125.0))
+        assertFalse(notification.checkConditions(150.0))
+        assertTrue(notification.checkConditions(99.0))
+        assertTrue(notification.checkConditions(151.0))
+    }
+
+    @Test
+    fun testGuidanceAgainstTargetRange() {
+        val notification = Notification("Test", testPattern, minRate = 100, maxRate = 150)
+
+        assertEquals(HeartRateGuidance.INCREASE_EFFORT, notification.guidanceFor(99.0))
+        assertEquals(HeartRateGuidance.IN_TARGET, notification.guidanceFor(100.0))
+        assertEquals(HeartRateGuidance.IN_TARGET, notification.guidanceFor(125.0))
+        assertEquals(HeartRateGuidance.IN_TARGET, notification.guidanceFor(150.0))
+        assertEquals(HeartRateGuidance.REDUCE_EFFORT, notification.guidanceFor(151.0))
     }
 
     @Test
@@ -79,14 +90,14 @@ class NotificationTest {
         )
 
         // First trigger should succeed
-        assertTrue(notification.checkConditions(110.0))
+        assertTrue(notification.checkConditions(90.0))
 
         // Immediate second trigger should be blocked by cooldown
-        assertFalse(notification.checkConditions(110.0))
+        assertFalse(notification.checkConditions(90.0))
     }
 
     @Test
-    fun testCooldownResetOnBelowThreshold() {
+    fun testCooldownResetOnReturningToTarget() {
         val notification = Notification(
             name = "Test",
             alertPattern = testPattern,
@@ -95,13 +106,13 @@ class NotificationTest {
         )
 
         // Trigger alert
-        assertTrue(notification.checkConditions(110.0))
+        assertTrue(notification.checkConditions(90.0))
 
-        // Drop below threshold (resets cooldown)
-        assertFalse(notification.checkConditions(90.0))
+        // Return to target to reset cooldown.
+        assertFalse(notification.checkConditions(110.0))
 
-        // Should be able to trigger again after dropping below threshold
-        assertTrue(notification.checkConditions(110.0))
+        // Leaving target again can trigger immediately.
+        assertTrue(notification.checkConditions(90.0))
     }
 
     @Test
@@ -117,7 +128,7 @@ class NotificationTest {
         assertEquals(0, notification.getRemainingCooldown())
 
         // Trigger alert to start cooldown
-        notification.checkConditions(110.0)
+        notification.checkConditions(90.0)
 
         // Should have remaining cooldown
         val remaining = notification.getRemainingCooldown()
@@ -135,10 +146,10 @@ class NotificationTest {
         )
 
         // First trigger
-        assertTrue(notification.checkConditions(110.0))
+        assertTrue(notification.checkConditions(90.0))
 
         // Should trigger again immediately without cooldown
-        assertTrue(notification.checkConditions(110.0))
+        assertTrue(notification.checkConditions(90.0))
     }
 
     @Test

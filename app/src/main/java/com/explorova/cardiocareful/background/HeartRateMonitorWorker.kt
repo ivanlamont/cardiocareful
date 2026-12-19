@@ -11,7 +11,6 @@ import androidx.work.WorkerParameters
 import com.explorova.cardiocareful.TAG
 import com.explorova.cardiocareful.data.HealthServicesRepository
 import com.explorova.cardiocareful.data.UserPreferences
-import com.explorova.cardiocareful.engine.MonitorData
 import com.explorova.cardiocareful.presentation.NotificationManager
 import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
@@ -25,7 +24,6 @@ class HeartRateMonitorWorker(context: Context, params: WorkerParameters) : Worke
     private val healthServicesRepository = HealthServicesRepository(context)
     private val userPreferences = UserPreferences(context)
     private val notificationManager = NotificationManager(context)
-    private val monitorData = MonitorData(healthServicesRepository, context, userPreferences)
 
     override fun doWork(): Result {
         return try {

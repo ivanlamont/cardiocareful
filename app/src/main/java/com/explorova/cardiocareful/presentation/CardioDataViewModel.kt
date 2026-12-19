@@ -11,6 +11,7 @@ import com.explorova.cardiocareful.TAG
 import com.explorova.cardiocareful.data.CardioMessage
 import com.explorova.cardiocareful.data.HealthServicesRepository
 import com.explorova.cardiocareful.data.UserPreferences
+import com.explorova.cardiocareful.engine.MonitorData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.takeWhile
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class CardioDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
     private val userPreferences: UserPreferences? = null,
+    private val monitorData: MonitorData? = null,
 ) : ViewModel() {
     val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
@@ -128,6 +130,7 @@ class CardioDataViewModel(
                                     is CardioMessage.CardioData -> {
                                         if (cardioDataMessage.data.isNotEmpty()) {
                                             hr.value = cardioDataMessage.data.last().value
+                                            monitorData?.checkData(hr.value)
                                         } else {
                                             Log.w(TAG, "Received empty heart rate data")
                                         }
@@ -201,6 +204,7 @@ class CardioDataViewModel(
 class CardioDataViewModelFactory(
     private val healthServicesRepository: HealthServicesRepository,
     private val userPreferences: UserPreferences? = null,
+    private val monitorData: MonitorData? = null,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CardioDataViewModel::class.java)) {
@@ -208,6 +212,7 @@ class CardioDataViewModelFactory(
             return CardioDataViewModel(
                 healthServicesRepository = healthServicesRepository,
                 userPreferences = userPreferences,
+                monitorData = monitorData,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")

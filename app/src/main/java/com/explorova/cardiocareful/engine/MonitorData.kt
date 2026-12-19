@@ -1,37 +1,28 @@
 package com.explorova.cardiocareful.engine
 
 import android.util.Log
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.mutableStateOf
 import com.explorova.cardiocareful.TAG
-import com.explorova.cardiocareful.data.CardioMessage
-import com.explorova.cardiocareful.data.HealthServicesRepository
 import com.explorova.cardiocareful.data.HeartRateRepository
 import com.explorova.cardiocareful.data.UserPreferences
 import com.explorova.cardiocareful.presentation.Haptics
 import com.explorova.cardiocareful.presentation.NotificationManager
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 class MonitorData(
-    healthServicesRepository: HealthServicesRepository,
     context: android.content.Context,
     private val userPreferences: UserPreferences? = null,
     private val heartRateRepository: HeartRateRepository? = null,
 ) {
     private var notifications: MutableList<Notification> = loadNotifications()
-    private val heartrateBpm: MutableState<Double> = mutableStateOf(0.0)
     private val haptics: Haptics = Haptics(context)
     private val notificationManager: NotificationManager = NotificationManager(context)
     private val scope = kotlinx.coroutines.MainScope()
+    private var alertsEnabled = true
     private var notificationsEnabled = true
     private var showStatusNotifications = false
 
     init {
-        val enabled: MutableStateFlow<Boolean> = MutableStateFlow(true)
-
         // Watch for user preference changes and update notifications
         userPreferences?.let {
             scope.launch {
@@ -56,74 +47,49 @@ class MonitorData(
             scope.launch {
                 try {
                     combine(
+                        it.alertsEnabledFlow,
                         it.notificationsEnabledFlow,
                         it.showStatusNotificationsFlow
-                    ) { notifEnabled, statusNotif ->
-                        Pair(notifEnabled, statusNotif)
-                    }.collect { (notifEnabled, statusNotif) ->
+                    ) { alerts, notifEnabled, statusNotif ->
+                        Triple(alerts, notifEnabled, statusNotif)
+                    }.collect { (alerts, notifEnabled, statusNotif) ->
+                        alertsEnabled = alerts
                         notificationsEnabled = notifEnabled
                         showStatusNotifications = statusNotif
-                        Log.d(TAG, "Notification prefs changed: enabled=$notifEnabled, status=$statusNotif")
+                        Log.d(TAG, "Alert prefs changed: alerts=$alerts, notifications=$notifEnabled, status=$statusNotif")
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error watching notification preferences", e)
                 }
             }
         }
-
-        scope.launch {
-            try {
-                enabled.collect {
-                    if (it) {
-                        try {
-                            healthServicesRepository.heartRateMeasureFlow()
-                                .takeWhile { enabled.value }
-                                .collect { cardioDataMessage ->
-                                    when (cardioDataMessage) {
-                                        is CardioMessage.CardioData -> {
-                                            if (cardioDataMessage.data.isNotEmpty()) {
-                                                heartrateBpm.value = cardioDataMessage.data.last().value
-                                                checkData(notifications, heartrateBpm.value)
-                                            }
-                                        }
-                                        is CardioMessage.CardioAvailability -> {
-                                            Log.d(TAG, "Heart rate availability: ${cardioDataMessage.availability}")
-                                        }
-                                    }
-                                }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "Error in heart rate measurement flow", e)
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Error in monitoring initialization", e)
-            }
-        }
     }
 
     fun loadNotifications(): MutableList<Notification> {
-        // If user preferences are available, they should be used with flows for real-time updates
-        // For now, return sample data as fallback
-        return Notification.getSampleData()
+        // Use the same target range as the app's initial settings, not demo alert rules.
+        return mutableListOf(
+            Notification.createFromUserPreferences(
+                UserPreferences.DEFAULT_MIN_HR,
+                UserPreferences.DEFAULT_MAX_HR,
+                UserPreferences.DEFAULT_ALERT_COOLDOWN,
+            ),
+        )
     }
 
-    fun checkData(
-        notifications: MutableList<Notification>,
-        currentHeartRate: Double,
-    ) {
+    fun checkData(currentHeartRate: Double) {
         Log.d(TAG, "heart rate $currentHeartRate")
         var alertTriggered = false
         var alertType: String? = null
 
         for (item in notifications) {
             Log.d(TAG, "checking condition $item")
-            if (item.checkConditions(currentHeartRate)) {
+            val shouldAlert = item.checkConditions(currentHeartRate)
+            if (shouldAlert && alertsEnabled) {
                 alertTriggered = true
-                alertType = when {
-                    item.pattern.amplitudes.maxOrNull() ?: 0 > 200 -> "High Alert"
-                    item.pattern.amplitudes.maxOrNull() ?: 0 > 100 -> "Medium Alert"
-                    else -> "Alert"
+                alertType = when (item.guidanceFor(currentHeartRate)) {
+                    HeartRateGuidance.INCREASE_EFFORT -> "Below target: increase effort gradually"
+                    HeartRateGuidance.REDUCE_EFFORT -> "Above target: slow down"
+                    HeartRateGuidance.IN_TARGET -> "In target"
                 }
 
                 haptics.sendVibration(item.pattern)
@@ -132,7 +98,7 @@ class MonitorData(
                 if (notificationsEnabled) {
                     notificationManager.showHeartRateAlert(currentHeartRate, alertType)
                 }
-            } else {
+            } else if (!shouldAlert) {
                 Log.d(TAG, "condition not fired")
             }
         }

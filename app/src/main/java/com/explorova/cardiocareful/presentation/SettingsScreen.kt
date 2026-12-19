@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.material.TextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -20,7 +21,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.Text
-import androidx.wear.compose.material.TextField
 import com.explorova.cardiocareful.R
 import com.explorova.cardiocareful.theme.cardioCarefulTheme
 
@@ -40,6 +40,10 @@ fun SettingsScreen(
     val maxHrState = remember { mutableStateOf(maxHr.toString()) }
     val alertsEnabledState = remember { mutableStateOf(alertsEnabled) }
     val errorMessage = remember { mutableStateOf("") }
+    val invalidInputMessage = stringResource(R.string.invalid_input)
+    val minHrRangeMessage = stringResource(R.string.min_hr_range_error)
+    val maxHrRangeMessage = stringResource(R.string.max_hr_range_error)
+    val minMaxMessage = stringResource(R.string.min_max_error)
 
     Column(
         modifier = modifier
@@ -104,32 +108,28 @@ fun SettingsScreen(
         // Save Button
         Button(
             onClick = {
-                try {
-                    val minHrValue = minHrState.value.toIntOrNull()
-                    val maxHrValue = maxHrState.value.toIntOrNull()
+                val minHrValue = minHrState.value.toIntOrNull()
+                val maxHrValue = maxHrState.value.toIntOrNull()
 
-                    when {
-                        minHrValue == null || maxHrValue == null -> {
-                            errorMessage.value = stringResource(R.string.invalid_input)
-                        }
-                        minHrValue < 20 || minHrValue > 220 -> {
-                            errorMessage.value = stringResource(R.string.min_hr_range_error)
-                        }
-                        maxHrValue < 20 || maxHrValue > 220 -> {
-                            errorMessage.value = stringResource(R.string.max_hr_range_error)
-                        }
-                        minHrValue > maxHrValue -> {
-                            errorMessage.value = stringResource(R.string.min_max_error)
-                        }
-                        else -> {
-                            onMinHrChange(minHrValue)
-                            onMaxHrChange(maxHrValue)
-                            onAlertsEnabledChange(alertsEnabledState.value)
-                            onSave()
-                        }
+                when {
+                    minHrValue == null || maxHrValue == null -> {
+                        errorMessage.value = invalidInputMessage
                     }
-                } catch (e: Exception) {
-                    errorMessage.value = stringResource(R.string.settings_error)
+                    minHrValue !in 20..220 -> {
+                        errorMessage.value = minHrRangeMessage
+                    }
+                    maxHrValue !in 20..220 -> {
+                        errorMessage.value = maxHrRangeMessage
+                    }
+                    minHrValue > maxHrValue -> {
+                        errorMessage.value = minMaxMessage
+                    }
+                    else -> {
+                        onMinHrChange(minHrValue)
+                        onMaxHrChange(maxHrValue)
+                        onAlertsEnabledChange(alertsEnabledState.value)
+                        onSave()
+                    }
                 }
             },
             modifier = Modifier.fillMaxWidth(0.6f),

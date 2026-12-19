@@ -10,13 +10,19 @@ import androidx.wear.compose.material.Scaffold
 import androidx.wear.compose.material.TimeText
 import com.explorova.cardiocareful.PERMISSION
 import com.explorova.cardiocareful.data.HealthServicesRepository
+import com.explorova.cardiocareful.data.UserPreferences
+import com.explorova.cardiocareful.engine.MonitorData
 import com.explorova.cardiocareful.theme.cardioCarefulTheme
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.rememberPermissionState
 
 @OptIn(ExperimentalPermissionsApi::class)
 @Composable
-fun cardioCarefulApp(healthServicesRepository: HealthServicesRepository) {
+fun cardioCarefulApp(
+    healthServicesRepository: HealthServicesRepository,
+    userPreferences: UserPreferences,
+    monitorData: MonitorData,
+) {
     cardioCarefulTheme {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -27,6 +33,8 @@ fun cardioCarefulApp(healthServicesRepository: HealthServicesRepository) {
                     factory =
                         CardioDataViewModelFactory(
                             healthServicesRepository = healthServicesRepository,
+                            userPreferences = userPreferences,
+                            monitorData = monitorData,
                         ),
                 )
 

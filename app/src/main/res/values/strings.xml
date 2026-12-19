@@ -40,7 +40,7 @@
     <string name="select_profile">Select Profile</string>
     <string name="create_profile">Create Profile</string>
     <string name="profile_name">Profile Name</string>
-    <string name="default">Default</string>
+    <string name="default_profile">Default</string>
     <string name="cardio_workout">Cardio Workout</string>
     <string name="recovery">Recovery</string>
     <string name="warm_up">Warm-up</string>
