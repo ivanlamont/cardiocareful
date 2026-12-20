@@ -5,6 +5,12 @@
 
     <string name="start">Start</string>
     <string name="stop">Stop</string>
+    <string name="guidance_waiting">Waiting for heart rate</string>
+    <string name="guidance_confirming">Checking heart rate trend</string>
+    <string name="guidance_stale">No recent reading - check watch fit</string>
+    <string name="guidance_target">In your target zone - maintain effort</string>
+    <string name="guidance_increase_effort">Below target - increase effort gradually</string>
+    <string name="guidance_reduce_effort">Above target - slow down</string>
     <string name="icon">Icon</string>
 
     <string name="no_hr_reading">--</string>

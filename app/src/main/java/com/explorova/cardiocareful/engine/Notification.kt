@@ -2,13 +2,6 @@ package com.explorova.cardiocareful.engine
 
 import java.time.LocalDateTime
 
-/** Coaching direction relative to the user's configured exercise target range. */
-enum class HeartRateGuidance {
-    IN_TARGET,
-    INCREASE_EFFORT,
-    REDUCE_EFFORT,
-}
-
 class Notification(
     name: String,
     alertPattern: AlertPattern,

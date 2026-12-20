@@ -8,6 +8,7 @@ import com.explorova.cardiocareful.presentation.Haptics
 import com.explorova.cardiocareful.presentation.NotificationManager
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancel
 
 class MonitorData(
     context: android.content.Context,
@@ -90,12 +91,15 @@ class MonitorData(
                     HeartRateGuidance.INCREASE_EFFORT -> "Below target: increase effort gradually"
                     HeartRateGuidance.REDUCE_EFFORT -> "Above target: slow down"
                     HeartRateGuidance.IN_TARGET -> "In target"
+                    HeartRateGuidance.WAITING_FOR_READING,
+                    HeartRateGuidance.WAITING_FOR_STABLE_READING,
+                    HeartRateGuidance.STALE -> "Heart rate guidance unavailable"
                 }
 
                 haptics.sendVibration(item.pattern)
 
                 // Send notification if enabled
-                if (notificationsEnabled) {
+                if (notificationsEnabled && alertType != null) {
                     notificationManager.showHeartRateAlert(currentHeartRate, alertType)
                 }
             } else if (!shouldAlert) {
@@ -124,5 +128,9 @@ class MonitorData(
             }
             notificationManager.showStatusNotification(currentHeartRate, status)
         }
+    }
+
+    fun close() {
+        scope.cancel()
     }
 }

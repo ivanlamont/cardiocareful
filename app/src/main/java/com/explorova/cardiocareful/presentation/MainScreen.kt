@@ -4,30 +4,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.wear.compose.material.Button
 import androidx.wear.compose.material.Text
 import com.explorova.cardiocareful.R
+import com.explorova.cardiocareful.engine.HeartRateGuidance
 import com.explorova.cardiocareful.theme.cardioCarefulTheme
-import com.google.accompanist.permissions.ExperimentalPermissionsApi
-import com.google.accompanist.permissions.PermissionState
-import com.google.accompanist.permissions.PermissionStatus
-import com.google.accompanist.permissions.isGranted
 
-@OptIn(ExperimentalPermissionsApi::class)
 @Composable
 fun mainScreen(
     hr: Double,
     availability: DataTypeAvailability,
     enabled: Boolean,
+    guidance: HeartRateGuidance,
+    sessionError: String?,
     onButtonClick: () -> Unit,
-    permissionState: PermissionState,
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -38,15 +37,19 @@ fun mainScreen(
             hr = hr,
             availability = availability,
         )
+        Text(
+            text = stringResource(guidanceLabel(guidance)),
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+        )
+        sessionError?.let {
+            Text(
+                text = it,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         Button(
             modifier = Modifier.fillMaxWidth(0.5f),
-            onClick = {
-                if (permissionState.status.isGranted) {
-                    onButtonClick()
-                } else {
-                    permissionState.launchPermissionRequest()
-                }
-            },
+            onClick = onButtonClick,
         ) {
             val buttonTextId =
                 if (enabled) {
@@ -59,7 +62,6 @@ fun mainScreen(
     }
 }
 
-@ExperimentalPermissionsApi
 @Preview(
     device = Devices.WEAR_OS_SMALL_ROUND,
     showBackground = false,
@@ -67,20 +69,23 @@ fun mainScreen(
 )
 @Composable
 fun mainScreenPreview() {
-    val permissionState =
-        object : PermissionState {
-            override val permission = "android.permission.ACTIVITY_RECOGNITION"
-            override val status: PermissionStatus = PermissionStatus.Granted
-
-            override fun launchPermissionRequest() {}
-        }
     cardioCarefulTheme {
         mainScreen(
             hr = 68.0,
             availability = DataTypeAvailability.AVAILABLE,
             enabled = false,
+            guidance = HeartRateGuidance.IN_TARGET,
+            sessionError = null,
             onButtonClick = {},
-            permissionState = permissionState,
         )
     }
+}
+
+private fun guidanceLabel(guidance: HeartRateGuidance): Int = when (guidance) {
+    HeartRateGuidance.WAITING_FOR_READING -> R.string.guidance_waiting
+    HeartRateGuidance.WAITING_FOR_STABLE_READING -> R.string.guidance_confirming
+    HeartRateGuidance.STALE -> R.string.guidance_stale
+    HeartRateGuidance.IN_TARGET -> R.string.guidance_target
+    HeartRateGuidance.INCREASE_EFFORT -> R.string.guidance_increase_effort
+    HeartRateGuidance.REDUCE_EFFORT -> R.string.guidance_reduce_effort
 }

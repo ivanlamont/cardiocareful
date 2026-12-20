@@ -79,9 +79,6 @@ dependencies {
     // DataStore for preferences
     implementation libs.androidx.datastore.preferences
 
-    // WorkManager for background tasks
-    implementation libs.androidx.work.runtime
-
     // Room for database
     implementation libs.androidx.room.runtime
     implementation libs.androidx.room.ktx

@@ -3,30 +3,34 @@ package com.explorova.cardiocareful.presentation
 import android.util.Log
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
+import android.content.Context
+import android.content.Intent
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.explorova.cardiocareful.TAG
-import com.explorova.cardiocareful.data.CardioMessage
 import com.explorova.cardiocareful.data.HealthServicesRepository
 import com.explorova.cardiocareful.data.UserPreferences
-import com.explorova.cardiocareful.engine.MonitorData
+import com.explorova.cardiocareful.background.HeartRateMonitorService
+import com.explorova.cardiocareful.background.MonitoringSessionState
+import com.explorova.cardiocareful.engine.HeartRateGuidance
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
 
 class CardioDataViewModel(
     private val healthServicesRepository: HealthServicesRepository,
+    private val appContext: Context,
     private val userPreferences: UserPreferences? = null,
-    private val monitorData: MonitorData? = null,
 ) : ViewModel() {
     val enabled: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     val hr: MutableState<Double> = mutableStateOf(0.0)
     val availability: MutableState<DataTypeAvailability> =
         mutableStateOf(DataTypeAvailability.UNKNOWN)
+    val guidance: MutableState<HeartRateGuidance> = mutableStateOf(HeartRateGuidance.WAITING_FOR_READING)
+    val sessionError: MutableState<String?> = mutableStateOf(null)
 
     val uiState: MutableState<UiState> = mutableStateOf(UiState.Startup)
 
@@ -120,40 +124,30 @@ class CardioDataViewModel(
         }
 
         viewModelScope.launch {
-            enabled.collect {
-                if (it) {
-                    try {
-                        healthServicesRepository.heartRateMeasureFlow()
-                            .takeWhile { enabled.value }
-                            .collect { cardioDataMessage ->
-                                when (cardioDataMessage) {
-                                    is CardioMessage.CardioData -> {
-                                        if (cardioDataMessage.data.isNotEmpty()) {
-                                            hr.value = cardioDataMessage.data.last().value
-                                            monitorData?.checkData(hr.value)
-                                        } else {
-                                            Log.w(TAG, "Received empty heart rate data")
-                                        }
-                                    }
-                                    is CardioMessage.CardioAvailability -> {
-                                        availability.value = cardioDataMessage.availability
-                                        Log.d(TAG, "Availability updated: ${cardioDataMessage.availability}")
-                                    }
-                                }
-                            }
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Error collecting heart rate data", e)
-                        enabled.value = false
-                    }
-                }
-            }
+            MonitoringSessionState.active.collectLatest { enabled.value = it }
+        }
+        viewModelScope.launch {
+            MonitoringSessionState.heartRate.collectLatest { hr.value = it }
+        }
+        viewModelScope.launch {
+            MonitoringSessionState.availability.collectLatest { availability.value = it }
+        }
+        viewModelScope.launch {
+            MonitoringSessionState.guidance.collectLatest { guidance.value = it }
+        }
+        viewModelScope.launch {
+            MonitoringSessionState.error.collectLatest { sessionError.value = it }
         }
     }
 
     fun toggleEnabled() {
-        enabled.value = !enabled.value
-        if (!enabled.value) {
-            availability.value = DataTypeAvailability.UNKNOWN
+        val intent = Intent(appContext, HeartRateMonitorService::class.java).apply {
+            action = if (enabled.value) HeartRateMonitorService.ACTION_STOP else HeartRateMonitorService.ACTION_START
+        }
+        if (enabled.value) {
+            appContext.startService(intent)
+        } else {
+            appContext.startForegroundService(intent)
         }
     }
 
@@ -203,16 +197,16 @@ class CardioDataViewModel(
 
 class CardioDataViewModelFactory(
     private val healthServicesRepository: HealthServicesRepository,
+    private val appContext: Context,
     private val userPreferences: UserPreferences? = null,
-    private val monitorData: MonitorData? = null,
 ) : ViewModelProvider.Factory {
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(CardioDataViewModel::class.java)) {
             @Suppress("UNCHECKED_CAST")
             return CardioDataViewModel(
                 healthServicesRepository = healthServicesRepository,
+                appContext = appContext,
                 userPreferences = userPreferences,
-                monitorData = monitorData,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
