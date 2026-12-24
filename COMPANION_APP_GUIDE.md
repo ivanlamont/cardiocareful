@@ -191,20 +191,27 @@ data class SyncStats(
 
 ## Implementation Checklist
 
-### Watch App (Already Complete)
-- ✅ Alert profiles in database
-- ✅ ProfileRepository for access
-- ✅ CompanionDataSync framework
-- ✅ User preferences persistence
+### What exists now
+- ✅ `:mobile` phone app: profile list, profile editor (heart-rate range, haptic pattern with
+  waveform preview, "Feel on phone", "Test on watch", alert repeat interval, notifications)
+- ✅ `:shared` module: `HeartRateProfile`, `ProfileBundle`, `ProfileCodec` (JSON), `SyncContract`,
+  and the haptic pattern catalog used by both apps
+- ✅ Wear Data Layer sync, phone → watch: the phone publishes all profiles to `/cardio/profiles`;
+  the watch's `PhoneSyncListenerService` applies the **active** profile to its settings
+  (`UserPreferences.applyProfile`), which the running monitor picks up immediately
+- ✅ Haptic test messages on `/cardio/test-haptic`
+- ✅ Watch shows the active profile's name on its main screen
 
-### Companion App Implementation
-- ⬜ Create companion Android app module
-- ⬜ Implement chosen communication method (Wear Data Layer/FCM/Prefs)
-- ⬜ Create ViewModel for companion data
-- ⬜ Build UI screens (Live HR, Profiles, Stats)
-- ⬜ Add profile sync functionality
-- ⬜ Add HR data sync functionality
-- ⬜ Test on physical watch + phone pair
+How it fits together: the phone owns the profiles (stored locally, so it works without a watch).
+Both apps use applicationId `com.explorova.cardiocareful` and the same signing key, which the
+Data Layer requires. The watch declares the `cardio_careful_watch` capability so the phone can
+tell "watch connected" apart from "watch connected with the app installed".
+
+### Not yet
+- ⬜ Watch → phone sync (settings changed on the watch are not sent back; the next phone change
+  overwrites them)
+- ⬜ Live heart rate and history on the phone
+- ⬜ Test on a physical watch + phone pair (emulators: the phone needs a Google Play image)
 
 ## Testing
 
@@ -254,4 +261,6 @@ data class SyncStats(
 
 ## Questions?
 
-For implementation help, refer to the `CompanionDataSync` class in the watch app for the data access interfaces available to a companion app.
+Start with `shared/src/main/java/com/explorova/cardiocareful/sync/` for the data model and sync
+contract, `mobile/` for the phone app, and `app/src/main/java/com/explorova/cardiocareful/sync/`
+for the watch side.

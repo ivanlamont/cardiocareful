@@ -5,9 +5,12 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.explorova.cardiocareful.sync.HeartRateProfile
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 private const val USER_PREFERENCES_NAME = "cardio_preferences"
@@ -26,6 +29,8 @@ class UserPreferences(private val context: Context) {
         private val ALERT_COOLDOWN_KEY = intPreferencesKey("alert_cooldown_seconds")
         private val NOTIFICATIONS_ENABLED_KEY = intPreferencesKey("notifications_enabled") // 0 = false, 1 = true
         private val SHOW_STATUS_NOTIFICATIONS_KEY = intPreferencesKey("show_status_notifications") // 0 = false, 1 = true
+        private val ACTIVE_PROFILE_NAME_KEY = stringPreferencesKey("active_profile_name")
+        private val APPLIED_BUNDLE_AT_KEY = longPreferencesKey("applied_profile_bundle_at")
 
         const val DEFAULT_MIN_HR = 60
         const val DEFAULT_MAX_HR = 100
@@ -65,6 +70,32 @@ class UserPreferences(private val context: Context) {
 
     val showStatusNotificationsFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
         (prefs[SHOW_STATUS_NOTIFICATIONS_KEY] ?: DEFAULT_SHOW_STATUS_NOTIFICATIONS) == 1
+    }
+
+    /** The phone bundle timestamp last applied; 0 if none. */
+    suspend fun appliedBundleAtMillis(): Long =
+        context.dataStore.data.first()[APPLIED_BUNDLE_AT_KEY] ?: 0L
+
+    /** Name of the phone profile last applied, or null if settings were never synced. */
+    val activeProfileNameFlow: Flow<String?> = context.dataStore.data.map { prefs ->
+        prefs[ACTIVE_PROFILE_NAME_KEY]
+    }
+
+    /**
+     * Apply a profile from the phone in a single write, so a running workout never sees a
+     * half-applied mix of old and new settings.
+     */
+    suspend fun applyProfile(profile: HeartRateProfile, bundleUpdatedAtMillis: Long) {
+        require(profile.isValid) { "Invalid profile: ${profile.problems()}" }
+        context.dataStore.edit { prefs ->
+            prefs[APPLIED_BUNDLE_AT_KEY] = bundleUpdatedAtMillis
+            prefs[MIN_HEART_RATE_KEY] = profile.minHeartRate
+            prefs[MAX_HEART_RATE_KEY] = profile.maxHeartRate
+            prefs[HAPTIC_PATTERN_KEY] = profile.hapticPattern
+            prefs[ALERT_COOLDOWN_KEY] = profile.alertCooldownSeconds
+            prefs[NOTIFICATIONS_ENABLED_KEY] = if (profile.notificationsEnabled) 1 else 0
+            prefs[ACTIVE_PROFILE_NAME_KEY] = profile.name
+        }
     }
 
     /**

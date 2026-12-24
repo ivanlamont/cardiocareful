@@ -75,6 +75,10 @@ dependencies {
     // Health Services
     implementation libs.androidx.health.services
 
+    // Profiles and haptic patterns shared with the phone app, synced over the Wear Data Layer
+    implementation project(':shared')
+    implementation libs.play.services.wearable
+
     // Used to bridge between Futures and coroutines
     implementation libs.guava
     implementation libs.concurrent.futures

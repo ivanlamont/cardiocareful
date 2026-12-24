@@ -98,12 +98,19 @@ class Notification(
         }
 
         /**
-         * Create a notification from user-configured thresholds
+         * Create a notification from user-configured thresholds and haptic pattern.
+         *
+         * The pattern plays once per alert; [cooldownSeconds] spaces out repeats while the heart
+         * rate stays out of range. (A looping pattern would vibrate until cancelled, and nothing
+         * cancels it.)
          */
-        fun createFromUserPreferences(minHr: Int?, maxHr: Int?, cooldownSeconds: Int = 30): Notification {
-            val timings: LongArray = longArrayOf(50, 50, 100, 50, 50)
-            val amplitudes: IntArray = intArrayOf(64, 128, 255, 128, 64)
-            val pattern = AlertPattern(timings, amplitudes, repeatIndex = 1)
+        fun createFromUserPreferences(
+            minHr: Int?,
+            maxHr: Int?,
+            cooldownSeconds: Int = 30,
+            hapticPatternName: String? = null,
+        ): Notification {
+            val pattern = HapticPatterns.getPatternByName(hapticPatternName).withoutRepeat()
             return Notification(
                 "User Alert",
                 pattern,

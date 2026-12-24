@@ -54,6 +54,7 @@ fun cardioCarefulApp(
             val uiState by viewModel.uiState
             val guidance by viewModel.guidance
             val sessionError by viewModel.sessionError
+            val activeProfileName by viewModel.activeProfileName
             val context = LocalContext.current
             val showBackgroundPermissionExplanation = remember { mutableStateOf(false) }
             val heartRatePermission = rememberPermissionState(
@@ -72,6 +73,7 @@ fun cardioCarefulApp(
                     enabled = enabled,
                     guidance = guidance,
                     sessionError = sessionError,
+                    profileName = activeProfileName,
                     onButtonClick = {
                         if (enabled) {
                             viewModel.toggleEnabled()

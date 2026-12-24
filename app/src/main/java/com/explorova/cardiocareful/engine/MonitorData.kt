@@ -31,15 +31,17 @@ class MonitorData(
                     combine(
                         it.minHeartRateFlow,
                         it.maxHeartRateFlow,
-                        it.alertCooldownFlow
-                    ) { minHr, maxHr, cooldown ->
-                        Triple(minHr, maxHr, cooldown)
-                    }.collect { (minHr, maxHr, cooldown) ->
-                        Log.d(TAG, "Preferences changed: minHr=$minHr, maxHr=$maxHr, cooldown=$cooldown")
-                        // Update notifications with new preferences
-                        notifications = mutableListOf(
-                            Notification.createFromUserPreferences(minHr, maxHr, cooldown)
-                        )
+                        it.alertCooldownFlow,
+                        it.hapticPatternFlow,
+                    ) { minHr, maxHr, cooldown, pattern ->
+                        Notification.createFromUserPreferences(minHr, maxHr, cooldown, pattern).also {
+                            Log.d(
+                                TAG,
+                                "Preferences changed: minHr=$minHr, maxHr=$maxHr, cooldown=$cooldown, pattern=$pattern",
+                            )
+                        }
+                    }.collect { alert ->
+                        notifications = mutableListOf(alert)
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "Error watching preferences", e)

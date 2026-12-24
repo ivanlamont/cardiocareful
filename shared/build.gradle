@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
+}
+
+// Code used by both the watch app (:app) and the phone app (:mobile):
+// the heart-rate profile model, its wire format, and the haptic pattern catalog.
+android {
+    namespace "com.explorova.cardiocareful.shared"
+    compileSdk 34
+
+    defaultConfig {
+        minSdk 26
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.majorVersion
+    }
+}
+
+dependencies {
+    testImplementation libs.junit
+    testImplementation libs.org.json
+}

@@ -20,6 +20,9 @@ mockito = "5.3.1"
 mockito-kotlin = "5.1.0"
 turbine = "0.12.1"
 androidx-room = "2.6.1"
+compose-material3 = "1.2.1"
+play-services-wearable = "18.2.0"
+org-json = "20240303"
 
 [libraries]
 accompanist-permissions = { module = "com.google.accompanist:accompanist-permissions", version.ref = "accompanist-permissions" }
@@ -47,8 +50,13 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "androidx-room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "androidx-room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "androidx-room" }
+compose-material3 = { module = "androidx.compose.material3:material3", version.ref = "compose-material3" }
+play-services-wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "play-services-wearable" }
+# Android provides org.json at runtime; this copy is only for JVM unit tests.
+org-json = { module = "org.json:json", version.ref = "org-json" }
 
 [plugins]
 com-android-application = { id = "com.android.application", version.ref = "android-gradle-plugin" }
+com-android-library = { id = "com.android.library", version.ref = "android-gradle-plugin" }
 com-diffplug-spotless = "com.diffplug.spotless:6.25.0"
 org-jetbrains-kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "org-jetbrains-kotlin" }

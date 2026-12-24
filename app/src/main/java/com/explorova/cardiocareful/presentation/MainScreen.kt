@@ -29,6 +29,7 @@ fun mainScreen(
     enabled: Boolean,
     guidance: HeartRateGuidance,
     sessionError: String?,
+    profileName: String? = null,
     onButtonClick: () -> Unit,
 ) {
     Column(
@@ -36,6 +37,14 @@ fun mainScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
+        profileName?.let {
+            Text(
+                text = it,
+                fontSize = 12.sp,
+                color = MaterialTheme.colors.primary,
+                modifier = Modifier.padding(bottom = 2.dp),
+            )
+        }
         hrLabel(
             hr = hr,
             availability = availability,

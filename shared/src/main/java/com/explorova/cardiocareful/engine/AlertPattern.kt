@@ -18,4 +18,7 @@ class AlertPattern(var timings: LongArray, var amplitudes: IntArray, var repeatI
             "All amplitude values must be between 0 and 255"
         }
     }
+
+    /** A copy that plays exactly once, for previews and tests (some patterns loop otherwise). */
+    fun withoutRepeat(): AlertPattern = AlertPattern(timings.copyOf(), amplitudes.copyOf(), -1)
 }

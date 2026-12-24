@@ -18,4 +18,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "cardiocareful"
-include ":app"
+include ":app"       // Wear OS watch app
+include ":mobile"    // Phone companion app (profiles and haptic settings)
+include ":shared"    // Profile model, sync contract, haptic pattern catalog

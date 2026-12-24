@@ -44,11 +44,21 @@ class NotificationIntegrationTest {
         val patterns = HapticPatterns.getAllPatterns()
 
         patterns.forEach { patternType ->
-            val notification = Notification.createFromUserPreferences(90, 140)
+            val notification = Notification.createFromUserPreferences(90, 140, 30, patternType.name)
 
             assertTrue(notification.checkConditions(141.0))
-            assertTrue(notification.pattern.timings.isNotEmpty())
+            // The alert uses the chosen pattern, played once (looping patterns never stop).
+            assertArrayEquals(patternType.pattern.timings, notification.pattern.timings)
+            assertArrayEquals(patternType.pattern.amplitudes, notification.pattern.amplitudes)
+            assertEquals(-1, notification.pattern.repeatIndex)
         }
+    }
+
+    @Test
+    fun testUnknownPatternFallsBackToShortTap() {
+        val notification = Notification.createFromUserPreferences(90, 140, 30, "NOT_A_PATTERN")
+
+        assertArrayEquals(HapticPatterns.PatternType.SHORT.pattern.timings, notification.pattern.timings)
     }
 
     @Test

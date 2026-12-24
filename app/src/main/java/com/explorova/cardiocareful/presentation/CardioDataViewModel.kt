@@ -44,6 +44,8 @@ class CardioDataViewModel(
     val alertCooldown: MutableState<Int> = mutableStateOf(UserPreferences.DEFAULT_ALERT_COOLDOWN)
     val notificationsEnabled: MutableState<Boolean> = mutableStateOf(true)
     val showStatusNotifications: MutableState<Boolean> = mutableStateOf(false)
+    /** Name of the profile last synced from the phone; null until the phone has synced one. */
+    val activeProfileName: MutableState<String?> = mutableStateOf(null)
 
     init {
         viewModelScope.launch {
@@ -111,6 +113,9 @@ class CardioDataViewModel(
                 } catch (e: Exception) {
                     Log.e(TAG, "Error loading notifications enabled", e)
                 }
+            }
+            viewModelScope.launch {
+                it.activeProfileNameFlow.collectLatest { value -> activeProfileName.value = value }
             }
             viewModelScope.launch {
                 try {

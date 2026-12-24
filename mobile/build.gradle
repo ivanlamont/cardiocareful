@@ -1,0 +1,56 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace "com.explorova.cardiocareful.mobile"
+    compileSdk 34
+
+    defaultConfig {
+        // Must match the watch app's applicationId (and both must be signed with the same key)
+        // for the Wear Data Layer to connect the two apps.
+        applicationId "com.explorova.cardiocareful"
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            signingConfig signingConfigs.debug
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.majorVersion
+    }
+    buildFeatures {
+        compose true
+    }
+    composeOptions {
+        kotlinCompilerExtensionVersion libs.versions.compose.compiler.get()
+    }
+}
+
+dependencies {
+    implementation project(':shared')
+
+    implementation libs.androidx.activity.compose
+    implementation libs.compose.material3
+    implementation libs.compose.material.icons.extended
+    implementation libs.compose.ui.tooling.preview
+    debugImplementation libs.compose.ui.tooling
+    implementation libs.androidx.lifecycle.viewmodel.compose
+    implementation libs.androidx.datastore.preferences
+
+    // Wear Data Layer: publishes profiles to the watch and sends haptic tests
+    implementation libs.play.services.wearable
+}
