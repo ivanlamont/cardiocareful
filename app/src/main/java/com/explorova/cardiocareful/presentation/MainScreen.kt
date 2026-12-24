@@ -10,11 +10,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Devices
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.wear.compose.material.Button
+import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.Text
+import com.explorova.cardiocareful.BuildConfig
 import com.explorova.cardiocareful.R
 import com.explorova.cardiocareful.engine.HeartRateGuidance
 import com.explorova.cardiocareful.theme.cardioCarefulTheme
@@ -59,8 +62,22 @@ fun mainScreen(
                 }
             Text(stringResource(buttonTextId))
         }
+        Text(
+            text = buildStamp(),
+            modifier = Modifier.padding(top = 6.dp),
+            fontSize = 10.sp,
+            color = MaterialTheme.colors.onSurfaceVariant,
+        )
     }
 }
+
+/** "v1.0 · Dec 23 20:31" on debug builds, "v1.0" on release. */
+private fun buildStamp(): String =
+    if (BuildConfig.BUILD_TIME.isEmpty()) {
+        "v${BuildConfig.VERSION_NAME}"
+    } else {
+        "v${BuildConfig.VERSION_NAME} · ${BuildConfig.BUILD_TIME}"
+    }
 
 @Preview(
     device = Devices.WEAR_OS_SMALL_ROUND,

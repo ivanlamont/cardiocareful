@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.health.services.client.ExerciseUpdateCallback
 import androidx.health.services.client.HealthServices
 import androidx.health.services.client.data.Availability
+import androidx.health.services.client.data.BatchingMode
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.ExerciseConfig
@@ -142,6 +143,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                 val current = exerciseClient.getCurrentExerciseInfoAsync().await()
                 when (current.exerciseTrackedStatus) {
                     ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS -> {
+                        // Keeps the batching mode it was started with (see heartRateBatchingOverrides).
                         Log.i(TAG, "Resuming existing Cardio Careful exercise")
                         MonitoringSessionState.setActive(true)
                         startStaleReadingWatch()
@@ -155,6 +157,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                                 .setDataTypes(setOf(DataType.HEART_RATE_BPM))
                                 .setIsAutoPauseAndResumeEnabled(false)
                                 .setIsGpsEnabled(false)
+                                .setBatchingModeOverrides(heartRateBatchingOverrides())
                                 .build()
                         exerciseClient.startExerciseAsync(config).await()
                         MonitoringSessionState.setActive(true)
@@ -170,6 +173,29 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                 MonitoringSessionState.fail(error.message ?: "Could not start workout monitoring")
                 finishService()
             }
+        }
+    }
+
+    /**
+     * With the screen off, Health Services batches workout data by default and delivers it only
+     * every few minutes, which stalls live coaching. Ask for heart rate every 5 seconds instead,
+     * where the watch supports it; requesting an unsupported mode would fail the whole exercise.
+     */
+    private suspend fun heartRateBatchingOverrides(): Set<BatchingMode> {
+        val supported = try {
+            exerciseClient.getCapabilitiesAsync().await().supportedBatchingModeOverrides
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Log.w(TAG, "Could not read batching capabilities", error)
+            emptySet()
+        }
+        return if (BatchingMode.HEART_RATE_5_SECONDS in supported) {
+            Log.i(TAG, "Screen-off heart rate batching: every 5 seconds")
+            setOf(BatchingMode.HEART_RATE_5_SECONDS)
+        } else {
+            Log.w(TAG, "5-second heart rate batching unsupported; screen-off updates will be delayed")
+            emptySet()
         }
     }
 
@@ -193,8 +219,16 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                     MonitoringSessionState.setActive(true)
                     startStaleReadingWatch()
                 }
+                // A batched update can hold several samples; feed each one, oldest first, with
+                // its own timestamp so out-of-range confirmation counts every reading.
                 val samples = update.latestMetrics.getData(DataType.HEART_RATE_BPM)
-                samples.lastOrNull()?.value?.let { acceptReading(it) }
+                    .sortedBy { it.timeDurationFromBoot }
+                var lastGuidanceInBatch: HeartRateGuidance? = null
+                for (sample in samples) {
+                    lastGuidanceInBatch =
+                        acceptReading(sample.value, sample.timeDurationFromBoot.toMillis())
+                }
+                lastGuidanceInBatch?.let { updateOngoingNotification(notificationTextFor(it)) }
             }
             ExerciseState.AUTO_PAUSED, ExerciseState.AUTO_PAUSING -> {
                 MonitoringSessionState.setGuidance(HeartRateGuidance.WAITING_FOR_READING)
@@ -208,11 +242,12 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
         }
     }
 
-    private fun acceptReading(heartRate: Double) {
-        val result = guidanceMonitor.onReading(heartRate, SystemClock.elapsedRealtime())
+    /** Returns the guidance after this reading, or null if the reading was rejected. */
+    private fun acceptReading(heartRate: Double, sampleTimeMillis: Long): HeartRateGuidance? {
+        val result = guidanceMonitor.onReading(heartRate, sampleTimeMillis)
         val acceptedRate = result.acceptedHeartRate ?: run {
             MonitoringSessionState.setGuidance(result.guidance)
-            return
+            return null
         }
 
         if (result.guidance != lastGuidance) {
@@ -222,7 +257,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
         if (result.guidance == HeartRateGuidance.IN_TARGET || result.confirmedOutOfRange) {
             monitorData.checkData(acceptedRate)
         }
-        updateOngoingNotification(notificationTextFor(result.guidance))
+        return result.guidance
     }
 
     override fun onAvailabilityChanged(dataType: DataType<*, *>, availability: Availability) {
