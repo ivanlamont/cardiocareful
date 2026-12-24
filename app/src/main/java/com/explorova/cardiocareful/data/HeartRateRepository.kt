@@ -18,9 +18,15 @@ class HeartRateRepository(context: Context) {
     suspend fun logReading(
         heartRate: Double,
         alertTriggered: Boolean = false,
-        alertType: String? = null
+        alertType: String? = null,
+        timestamp: LocalDateTime = LocalDateTime.now(),
     ) {
-        val reading = HeartRateReading.create(heartRate, alertTriggered, alertType)
+        val reading = HeartRateReading(
+            heartRate = heartRate,
+            timestamp = timestamp,
+            alertTriggered = alertTriggered,
+            alertType = alertType,
+        )
         dao.insert(reading)
     }
 

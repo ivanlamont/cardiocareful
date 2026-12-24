@@ -16,6 +16,7 @@ class NotificationManager(private val context: Context) {
     companion object {
         private const val ALERT_CHANNEL_ID = "cardio_alerts"
         private const val ALERT_NOTIFICATION_ID = 1001
+        private const val MONITORING_STOPPED_NOTIFICATION_ID = 1002
         private const val ALERT_CHANNEL_NAME = "Heart Rate Alerts"
     }
 
@@ -58,6 +59,27 @@ class NotificationManager(private val context: Context) {
             Log.d(TAG, "Notification shown: $alertType - $heartRate bpm")
         } catch (e: Exception) {
             Log.e(TAG, "Error showing notification", e)
+        }
+    }
+
+    /**
+     * Tell the user, loudly enough to notice mid-run, that monitoring stopped without them asking.
+     * Uses its own id so a later heart rate alert does not replace it.
+     */
+    fun showMonitoringStopped(message: String) {
+        try {
+            val notification = NotificationCompat.Builder(context, ALERT_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_launcher_foreground)
+                .setContentTitle("Heart rate monitoring stopped")
+                .setContentText(message)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setAutoCancel(true)
+                .build()
+            notificationManager.notify(MONITORING_STOPPED_NOTIFICATION_ID, notification)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error showing monitoring-stopped notification", e)
         }
     }
 

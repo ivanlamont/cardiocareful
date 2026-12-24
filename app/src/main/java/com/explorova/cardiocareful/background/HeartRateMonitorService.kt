@@ -17,6 +17,7 @@ import androidx.health.services.client.data.BatchingMode
 import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.DataTypeAvailability
 import androidx.health.services.client.data.ExerciseConfig
+import androidx.health.services.client.data.ExerciseEndReason
 import androidx.health.services.client.data.ExerciseState
 import androidx.health.services.client.data.ExerciseTrackedStatus
 import androidx.health.services.client.data.ExerciseType
@@ -24,10 +25,17 @@ import androidx.health.services.client.data.ExerciseUpdate
 import androidx.health.services.client.data.ExerciseLapSummary
 import com.explorova.cardiocareful.R
 import com.explorova.cardiocareful.TAG
+import com.explorova.cardiocareful.data.HeartRateRepository
 import com.explorova.cardiocareful.data.UserPreferences
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import com.explorova.cardiocareful.engine.HeartRateGuidance
 import com.explorova.cardiocareful.engine.HeartRateGuidanceMonitor
+import com.explorova.cardiocareful.engine.AlertPattern
 import com.explorova.cardiocareful.engine.MonitorData
+import com.explorova.cardiocareful.presentation.Haptics
+import com.explorova.cardiocareful.presentation.NotificationManager as AlertNotifications
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +101,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
     private val exerciseClient by lazy { HealthServices.getClient(this).exerciseClient }
     private lateinit var preferences: UserPreferences
     private lateinit var monitorData: MonitorData
+    private lateinit var heartRateRepository: HeartRateRepository
     private val guidanceMonitor = HeartRateGuidanceMonitor()
     private var sessionStartRequested = false
     private var lastGuidance: HeartRateGuidance = HeartRateGuidance.WAITING_FOR_READING
@@ -101,6 +110,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
         super.onCreate()
         preferences = UserPreferences(this)
         monitorData = MonitorData(this, preferences)
+        heartRateRepository = HeartRateRepository(this)
         createNotificationChannel()
         serviceScope.launch {
             combine(preferences.minHeartRateFlow, preferences.maxHeartRateFlow) { min, max -> min to max }
@@ -149,7 +159,7 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                         startStaleReadingWatch()
                     }
                     ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS -> {
-                        throw IllegalStateException("Another app is already tracking a workout")
+                        throw IllegalStateException(OTHER_APP_WORKOUT_MESSAGE)
                     }
                     else -> {
                         val config =
@@ -234,8 +244,19 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
                 MonitoringSessionState.setGuidance(HeartRateGuidance.WAITING_FOR_READING)
             }
             ExerciseState.ENDED -> {
-                Log.i(TAG, "Health Services ended the workout")
-                MonitoringSessionState.reset()
+                val reason = update.exerciseStateInfo.endReason
+                val message = messageForEndReason(reason)
+                if (message == null) {
+                    Log.i(TAG, "Workout ended by the user")
+                    MonitoringSessionState.reset()
+                } else {
+                    // Not the user's doing (e.g. Samsung Health started its own workout): make
+                    // sure a runner with the screen off notices, rather than stopping quietly.
+                    Log.w(TAG, "Health Services ended the workout, reason=$reason: $message")
+                    MonitoringSessionState.fail(message)
+                    Haptics(this).sendVibration(STOPPED_ALERT_PATTERN)
+                    AlertNotifications(this).showMonitoringStopped(message)
+                }
                 finishService()
             }
             else -> Unit
@@ -254,10 +275,30 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
             lastGuidance = result.guidance
         }
         MonitoringSessionState.setReading(acceptedRate, result.guidance)
+        recordReading(acceptedRate, sampleTimeMillis)
         if (result.guidance == HeartRateGuidance.IN_TARGET || result.confirmedOutOfRange) {
             monitorData.checkData(acceptedRate)
         }
         return result.guidance
+    }
+
+    /**
+     * Save every accepted reading so a workout can be reviewed afterwards. The sample time is
+     * boot-relative; convert it to wall-clock time so batched screen-off samples keep their
+     * real times instead of all sharing the moment the batch arrived.
+     */
+    private fun recordReading(heartRate: Double, sampleTimeMillis: Long) {
+        val wallMillis = System.currentTimeMillis() - SystemClock.elapsedRealtime() + sampleTimeMillis
+        val timestamp = LocalDateTime.ofInstant(Instant.ofEpochMilli(wallMillis), ZoneId.systemDefault())
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                heartRateRepository.logReading(heartRate, timestamp = timestamp)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not save heart rate reading", e)
+            }
+        }
     }
 
     override fun onAvailabilityChanged(dataType: DataType<*, *>, availability: Availability) {
@@ -360,5 +401,29 @@ class HeartRateMonitorService : android.app.Service(), ExerciseUpdateCallback {
         private const val NOTIFICATION_CHANNEL_ID = "workout_monitoring"
         private const val ONGOING_NOTIFICATION_ID = 2001
         private const val STALE_CHECK_INTERVAL_MILLIS = 1_000L
+
+        internal const val OTHER_APP_WORKOUT_MESSAGE =
+            "Another app (like Samsung Health) is running a workout. End it there, then tap Start."
+        internal const val SUPERSEDED_MESSAGE =
+            "Another app (like Samsung Health) took over the workout. Only one app can track " +
+                "a workout at a time. End it there, then tap Start."
+
+        /** Three long, strong buzzes: distinct from every heart rate alert pattern. */
+        private val STOPPED_ALERT_PATTERN = AlertPattern(
+            timings = longArrayOf(0, 400, 200, 400, 200, 400),
+            amplitudes = intArrayOf(0, 255, 0, 255, 0, 255),
+            repeatIndex = -1,
+        )
+
+        /** What to tell the user when a workout ends; null when they ended it themselves. */
+        internal fun messageForEndReason(reason: Int): String? = when (reason) {
+            ExerciseEndReason.USER_END -> null
+            ExerciseEndReason.AUTO_END_SUPERSEDED -> SUPERSEDED_MESSAGE
+            ExerciseEndReason.AUTO_END_PERMISSION_LOST ->
+                "Monitoring stopped: the heart rate permission was turned off."
+            ExerciseEndReason.AUTO_END_MISSING_LISTENER ->
+                "Monitoring stopped because the app was closed by the system. Tap Start to resume."
+            else -> "Monitoring stopped unexpectedly. Tap Start to resume."
+        }
     }
 }
